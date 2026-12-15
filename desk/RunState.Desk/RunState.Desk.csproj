@@ -32,8 +32,8 @@
   <!-- Ship Bridge next to Desk so Start/Install always find an exe. -->
   <Target Name="CopyBridgeExe" AfterTargets="Build">
     <PropertyGroup>
-      <_BridgeOut>$(MSBuildThisFileDirectory)..\..\bridge\RunState.Bridge\bin\$(Platform)\$(Configuration)\net10.0</_BridgeOut>
-      <_BridgeOutAny>$(MSBuildThisFileDirectory)..\..\bridge\RunState.Bridge\bin\$(Configuration)\net10.0</_BridgeOutAny>
+      <_BridgeOut>$(MSBuildThisFileDirectory)..\..\bridge\RunState.Bridge\bin\$(Platform)\$(Configuration)\net10.0-windows</_BridgeOut>
+      <_BridgeOutAny>$(MSBuildThisFileDirectory)..\..\bridge\RunState.Bridge\bin\$(Configuration)\net10.0-windows</_BridgeOutAny>
       <_BridgeSrc Condition="Exists('$(_BridgeOut)\RunState.Bridge.exe')">$(_BridgeOut)</_BridgeSrc>
       <_BridgeSrc Condition="'$(_BridgeSrc)'=='' and Exists('$(_BridgeOutAny)\RunState.Bridge.exe')">$(_BridgeOutAny)</_BridgeSrc>
     </PropertyGroup>

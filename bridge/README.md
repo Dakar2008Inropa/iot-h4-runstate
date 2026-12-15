@@ -13,8 +13,10 @@ Lytter på `http://127.0.0.1:5179`.
 
 Port i `appsettings.json` → `Bridge:Port`:
 
-- Hardware: `"COM3"` (eller din COM-port)
+- Hardware plug-and-play: `"auto"` (finder RunState via USB + `READY`/`ID=`)
+- Hardware cache: `"COM3"` (prøves først; rediscover hvis porten flytter sig)
 - Simulator: `"tcp://127.0.0.1:5180"`
+- Sticky board: `Bridge:PreferredDeviceId` (sættes automatisk efter første hit)
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:5179/health

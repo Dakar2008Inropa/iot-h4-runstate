@@ -21,6 +21,13 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(IntPtr hwnd);
 
+    [DllImport("Shcore.dll")]
+    public static extern int GetDpiForMonitor(
+        IntPtr hmonitor,
+        MonitorDpiType dpiType,
+        out uint dpiX,
+        out uint dpiY);
+
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
@@ -39,6 +46,13 @@ internal static class NativeMethods
         int cx,
         int cy,
         uint uFlags);
+}
+
+internal enum MonitorDpiType
+{
+    EffectiveDpi = 0,
+    AngularDpi = 1,
+    RawDpi = 2
 }
 
 [StructLayout(LayoutKind.Sequential)]

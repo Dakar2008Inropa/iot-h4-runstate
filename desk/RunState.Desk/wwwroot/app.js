@@ -118,8 +118,22 @@ function watchBridgeSettle(maxMs = 12000) {
   }, 250);
 }
 
+function envFromDpr(dpr) {
+  const pct = Math.round(((dpr || 1) * 100) / 25) * 25;
+  return 'dpi-' + Math.min(300, Math.max(100, pct));
+}
+
+function applyDisplayEnv(env) {
+  const key = env || 'dpi-100';
+  document.documentElement.dataset.dpi = key;
+  document.body.classList.toggle('layout-compact', key !== 'dpi-100');
+}
+
+applyDisplayEnv(envFromDpr(window.devicePixelRatio));
+
 chrome.webview.addEventListener('message', e => {
   const m = e.data;
+  if (m.type === 'display.env') return applyDisplayEnv(m.env);
   if (m.type === 'window.fullscreen.state') return;
   if (m.type === 'health') return showHealth(m);
   if (m.type === 'serialOpen' || m.type === 'serialClose' || m.type === 'serialSend'
@@ -323,7 +337,14 @@ function formatHealth(key, h) {
   const value = h[key];
   if (key === 'state') return STATE_TEXT[value] ?? value ?? '–';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return value == null || value === '' ? '–' : String(value);
+  if (value == null || value === '') return '–';
+  if (key === 'firmware') {
+    // "RunState/1.0 HW=MVP ID=…" → readable lines in the wide chip
+    return String(value)
+      .replace(/\s+HW=/g, '\nHW=')
+      .replace(/\s+ID=/g, '\nID=');
+  }
+  return String(value);
 }
 
 function connectionState(offline, h) {

@@ -9,14 +9,15 @@ var opt = new BridgeOptions();
 builder.Configuration.GetSection("Bridge").Bind(opt);
 builder.WebHost.UseUrls($"http://127.0.0.1:{opt.ApiPort}");
 
+var app = builder.Build();
+
 var traffic = new TrafficLog();
-var device = new SerialDevice(opt, traffic);
+var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<SerialDevice>();
+var device = new SerialDevice(opt, traffic, log, () => PersistBridgeSettings(opt));
 var statusLock = new StatusLock();
 var resultHold = new ResultHoldService(statusLock, device, opt.ResultHoldSeconds);
 device.ReplayState = statusLock.State;
 device.Start();
-
-var app = builder.Build();
 
 app.MapGet("/health", () => Results.Json(new
 {
@@ -24,6 +25,8 @@ app.MapGet("/health", () => Results.Json(new
     attached = device.Attached,
     espConnected = device.Connected,
     port = opt.Port,
+    deviceId = device.DeviceId ?? opt.PreferredDeviceId,
+    preferredDeviceId = opt.PreferredDeviceId,
     firmware = device.Firmware,
     state = statusLock.State,
     owner = statusLock.Owner,
@@ -86,7 +89,7 @@ app.MapPost("/device/attach", () =>
     return Results.NoContent();
 });
 
-// Desk UI: change COM / tcp port without editing appsettings by hand.
+// Desk UI: change COM / tcp / auto without editing appsettings by hand.
 app.MapPost("/device/port", (PortBody body) =>
 {
     if (body is null || string.IsNullOrWhiteSpace(body.port))
@@ -101,7 +104,7 @@ app.MapPost("/device/port", (PortBody body) =>
         }, statusCode: 409);
 
     opt.Port = body.port.Trim();
-    PersistBridgePort(opt.Port);
+    PersistBridgeSettings(opt);
     device.Reconnect();
     return Results.NoContent();
 });
@@ -115,7 +118,7 @@ app.Lifetime.ApplicationStopping.Register(() =>
 
 app.Run();
 
-static void PersistBridgePort(string port)
+static void PersistBridgeSettings(BridgeOptions opt)
 {
     try
     {
@@ -128,13 +131,14 @@ static void PersistBridgePort(string port)
             return;
 
         var bridge = root["Bridge"]?.AsObject() ?? new System.Text.Json.Nodes.JsonObject();
-        bridge["Port"] = port;
+        bridge["Port"] = opt.Port;
+        bridge["PreferredDeviceId"] = opt.PreferredDeviceId ?? "";
         root["Bridge"] = bridge;
         File.WriteAllText(path, root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     }
     catch
     {
-        // In-memory Port still applies until process exit.
+        // In-memory settings still apply until process exit.
     }
 }
 

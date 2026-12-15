@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 {
     private const int TitleBarHeight = 68;
     private const int WmGetMinMaxInfo = 0x0024;
+    private const int WmDpiChanged = 0x02E0;
     private const int WmNcHitTest = 0x0084;
     private const int HtClient = 1;
     private const int HtLeft = 10;
@@ -236,6 +237,7 @@ public partial class MainWindow : Window
             // Cache-bust so wwwroot CSS/JS edits show up after rebuild without fighting WebView2 cache.
             var bust = DateTime.UtcNow.Ticks;
             await NavigateAndWaitAsync(web, $"http://runstate.desk/index.html?v={bust}");
+            PostDisplayEnv();
             _splash?.SetProgress("Ready", 100);
             await CloseSplashAsync();
         }
@@ -304,6 +306,12 @@ public partial class MainWindow : Window
         if (WebView.CoreWebView2 is null)
             return;
         WebView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(payload));
+    }
+
+    void PostDisplayEnv()
+    {
+        var env = DisplayEnvironment.GetEnvKey(this);
+        PostToPage(new { type = "display.env", env });
     }
 
     #region Window chrome
@@ -499,6 +507,12 @@ public partial class MainWindow : Window
 
     IntPtr WindowProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WmDpiChanged)
+        {
+            Dispatcher.BeginInvoke(PostDisplayEnv);
+            return IntPtr.Zero;
+        }
+
         if (msg == WmGetMinMaxInfo)
         {
             var monitor = NativeMethods.MonitorFromWindow(hwnd, NativeMethods.MonitorDefaultToNearest);

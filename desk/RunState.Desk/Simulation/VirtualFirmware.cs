@@ -120,7 +120,7 @@ public sealed class VirtualFirmware : IDisposable
             using var reader = new StreamReader(stream, Encoding.ASCII);
             await using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\n", AutoFlush = true };
 
-            await writer.WriteLineAsync("READY RunState/1.0 HW=SIM");
+            await writer.WriteLineAsync("READY RunState/1.0 HW=SIM ID=SIM000000001");
 
             while (!ct.IsCancellationRequested && client.Connected)
             {
@@ -146,7 +146,7 @@ public sealed class VirtualFirmware : IDisposable
                 return "ERR TOO_LONG";
 
             if (line == "PING")
-                return $"PONG RunState/1.0 HW=SIM STATE={_state}";
+                return $"PONG RunState/1.0 HW=SIM ID=SIM000000001 STATE={_state}";
 
             if (line is "IDLE" or "RUNNING" or "OK" or "FAIL")
             {

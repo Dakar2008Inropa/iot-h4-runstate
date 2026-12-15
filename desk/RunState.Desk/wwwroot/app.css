@@ -145,43 +145,76 @@ main {
 main > .status-strip { flex: none; }
 
 .status-strip {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.35fr);
+  display: flex;
+  flex-direction: row;
   gap: 10px 12px;
   align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
 }
 .status-strip-main {
-  display: flex; flex-direction: column; gap: 6px;
-  min-width: 0; min-height: 0;
-}
-.status-hold-hint {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.3;
+  flex: 1.15 1 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
 }
 .health-inline {
-  display: flex; flex-wrap: nowrap; gap: 6px 8px; margin: 0;
-  min-width: 0; align-items: stretch;
+  flex: 2.2 1 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px 8px;
+  margin: 0;
+  min-width: 0;
+  align-items: stretch;
 }
-.health-inline > div {
-  flex: 1 1 0;
-  display: grid; gap: 2px; align-content: center; min-width: 0;
-  padding: 8px 10px; border-radius: 8px;
-  background: var(--input-bg); border: 1px solid var(--border);
+.health-inline > div,
+.health-chip {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+}
+/* Short Yes/No values — fixed narrow width, do not grow. */
+.health-chip-narrow {
+  flex: 0 0 auto;
+  width: 4.25rem;
+  max-width: 4.25rem;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.health-chip-port {
+  flex: 0 0 auto;
+  width: 5.5rem;
+  max-width: 5.5rem;
+}
+/* Firmware first and takes remaining horizontal space. */
+.health-chip-firmware {
+  flex: 1 1 auto;
+  min-width: 12rem;
 }
 .health-inline dt { color: var(--text-faint); font-size: 11px; }
 .health-inline dd {
   margin: 0; font-weight: 600; font-size: 12.5px;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
+.health-chip-firmware dd {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: pre-line;
+}
 
-/* Content-sized controls; Log below eats leftover window height — no layout scrollbar. */
+/* Workspace: two columns; Log lives under Setup (left), Lamp under Lights (right). */
 .workspace {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -189,64 +222,117 @@ main > .status-strip { flex: none; }
 .workspace-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "left right";
   gap: var(--gap);
   min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
   align-items: stretch;
 }
 .col {
   display: flex; flex-direction: column; gap: var(--gap);
   min-width: 0;
+  min-height: 0;
+  height: 100%;
 }
-.col-left { grid-area: left; min-height: 0; }
-.col-right { grid-area: right; min-height: 0; }
-#lamp-card { grid-area: lamp; min-width: 0; }
+.col-left { grid-area: left; }
+.col-right { grid-area: right; }
+#log-card { min-width: 0; min-height: 0; }
+#lamp-card { min-width: 0; min-height: 0; }
 
-/* Hardware: Lamp test full width; Setup stretches down to it. */
-body:not(.has-sim-board) .workspace-main {
-  grid-template-areas:
-    "left right"
-    "lamp lamp";
-}
-body:not(.has-sim-board) #setup-card {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-body:not(.has-sim-board) #setup-card .panel-b {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-content: stretch;
-}
-/* Extra height only grows the black serial console — controls stay at the top. */
-body:not(.has-sim-board) #setup-card .panel-b > :not(#serial-out) {
+/* --- dpi-100 (default): roomy Setup serial; Log fills leftover under Setup. --- */
+body:not(.layout-compact):not(.has-sim-board) #setup-card {
   flex: none;
+  display: flex;
+  flex-direction: column;
 }
-body:not(.has-sim-board) #setup-card #serial-out {
+body:not(.layout-compact):not(.has-sim-board) #setup-card .panel-b {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body:not(.layout-compact):not(.has-sim-board) #setup-card #serial-out {
+  flex: none;
+  min-height: 5.5rem;
+  max-height: 11rem;
+  height: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+body:not(.layout-compact):not(.has-sim-board) #log-card {
+  flex: 1 1 0;
+  min-height: 7rem;
+}
+body:not(.layout-compact):not(.has-sim-board) #lamp-card {
   flex: 1 1 auto;
-  min-height: 36px;
-  max-height: none;
-  height: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
-body:not(.has-sim-board) #lamp-card .lamp-actions {
+body:not(.layout-compact):not(.has-sim-board) #lamp-card .panel-b {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* --- layout-compact (dpi-125+ / laptop): 1-line Setup; Log eats leftover height. --- */
+body.layout-compact:not(.has-sim-board) #setup-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+body.layout-compact:not(.has-sim-board) #setup-card .panel-b {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+body.layout-compact:not(.has-sim-board) #setup-card #serial-out {
+  flex: none;
+  height: 2rem;
+  min-height: 2rem;
+  max-height: 2rem;
+  padding: 4px 10px;
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body.layout-compact:not(.has-sim-board) #log-card {
+  flex: 1 1 0;
+  min-height: 0;
+}
+body.layout-compact:not(.has-sim-board) #lamp-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+body.layout-compact:not(.has-sim-board) #lamp-card .panel-b {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+body.layout-compact:not(.has-sim-board) #lamp-card .lamp-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-body:not(.has-sim-board) #lamp-card .lamp-actions .btn {
+body.layout-compact:not(.has-sim-board) #lamp-card .lamp-actions .btn {
   flex: 1 1 7rem;
   min-width: 6.5rem;
 }
 
-/* Simulator: Lamp test stays under Middle lights (right); board fills left. */
-body.has-sim-board .workspace-main {
-  grid-template-areas:
-    "left right"
-    "left lamp";
-}
+/* Simulator: board + log left; pins/lights/lamp right. */
 body.has-sim-board .col-left {
+  min-height: 0;
+}
+body.has-sim-board #log-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+body.has-sim-board #lamp-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
 }
 
@@ -289,12 +375,12 @@ body.has-sim-board .col-left {
 #board.test-rgb2 .led-unit.rgb.second .led-glow { fill: var(--rgb2, #00dcff); opacity: .55; }
 
 .log-dock.card {
-  flex: 1 1 0;
   min-width: 0;
-  min-height: 140px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  height: 100%;
 }
 .log-dock .panel-b.tight {
   flex: 1;
@@ -363,10 +449,10 @@ body.has-sim-board .col-left {
 
 .states {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-  width: 100%; height: 100%; align-self: stretch;
+  width: 100%; height: 100%; min-height: 0; align-self: stretch;
 }
 .states .btn {
-  width: 100%; height: 100%; min-height: 48px;
+  width: 100%; height: 100%; min-height: 0;
   font-size: 13.5px; padding: 0 6px;
 }
 .states .btn::before, [data-test]::before {
@@ -488,9 +574,13 @@ input[type="color"] {
 }
 
 @media (max-width: 1200px) {
-  .status-strip { grid-template-columns: 1fr; }
+  .status-strip { flex-direction: column; }
+  .status-strip-main,
+  .health-inline { flex: 1 1 auto; width: 100%; }
   .health-inline { flex-wrap: wrap; }
-  .health-inline > div { flex: 1 1 calc(25% - 8px); min-width: 5.5rem; }
+  .health-inline > div,
+  .health-chip { flex: 1 1 calc(25% - 8px); min-width: 5rem; }
+  .health-chip-firmware { flex: 1 1 100%; min-width: 0; }
 }
 
 @media (max-width: 980px) {
@@ -498,11 +588,13 @@ input[type="color"] {
   body.has-sim-board .workspace-main,
   body:not(.has-sim-board) .workspace-main {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
     grid-template-areas:
       "left"
-      "right"
-      "lamp";
+      "right";
   }
+  .col { height: auto; }
+  #log-card, #lamp-card { flex: none; min-height: 8rem; }
   /* Narrow/short windows: allow workspace to scroll only when content cannot fit. */
   .workspace { overflow: auto; }
   .states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -512,10 +604,11 @@ input[type="color"] {
 
 @media (max-height: 720px) {
   .workspace { overflow: auto; }
-  .log-dock.card { min-height: 100px; }
+  .log-dock.card { min-height: 96px; }
 }
 
 @media (max-width: 560px) {
   .states { grid-template-columns: minmax(0, 1fr); }
-  .health-inline > div { flex: 1 1 calc(50% - 8px); }
+  .health-inline > div,
+  .health-chip { flex: 1 1 calc(50% - 8px); }
 }

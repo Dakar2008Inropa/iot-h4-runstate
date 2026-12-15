@@ -2,6 +2,7 @@
 // setup()/loop() only wire modules; logic lives in small units.
 
 #include <Arduino.h>
+#include <stdio.h>
 
 #include "blink_timer.h"
 #include "command_parser.h"
@@ -20,13 +21,27 @@ char g_line[runstate::config::kMaxLineLength + 1];
 uint16_t g_lineLength = 0;
 bool g_lineOverflow = false;
 
+// Stable per-chip id (efuse MAC) — not the USB COM number.
+void print_device_id()
+{
+    const uint64_t mac = ESP.getEfuseMac();
+    char id[13];
+    snprintf(id, sizeof(id), "%04X%08X",
+             static_cast<unsigned>(mac >> 32),
+             static_cast<unsigned>(mac));
+    Serial.print(" ID=");
+    Serial.print(id);
+}
+
 void reply_ready()
 {
     Serial.print(runstate::protocol::kReady);
     Serial.print(" RunState/");
     Serial.print(runstate::config::kFirmwareVersion);
     Serial.print(" HW=");
-    Serial.println(runstate::config::kHardwareTag);
+    Serial.print(runstate::config::kHardwareTag);
+    print_device_id();
+    Serial.println();
 }
 
 void reply_ack(const char* token)
@@ -50,6 +65,7 @@ void reply_pong()
     Serial.print(runstate::config::kFirmwareVersion);
     Serial.print(" HW=");
     Serial.print(runstate::config::kHardwareTag);
+    print_device_id();
     Serial.print(" STATE=");
     Serial.println(runstate::state_machine_name(runstate::state_machine_state()));
 }

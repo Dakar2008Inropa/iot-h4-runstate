@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>RunState Desk</title>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="app.css?v=sim-layout-22">
+  <link rel="stylesheet" href="app.css?v=sim-layout-27">
 </head>
 <body>
   <header class="toolbar">
@@ -27,16 +27,15 @@
           <button class="btn" data-state="ok">OK</button>
           <button class="btn" data-state="fail">Fail</button>
         </div>
-        <p class="dim status-hold-hint" id="status-hold-hint">OK / Fail return to Idle after 2 min (Bridge).</p>
       </div>
       <dl id="health" class="health-inline">
-        <div><dt>Port</dt><dd id="h-port">–</dd></div>
-        <div><dt>Attached</dt><dd id="h-attached">–</dd></div>
-        <div><dt>ESP</dt><dd id="h-espConnected">–</dd></div>
-        <div><dt>Firmware</dt><dd id="h-firmware">–</dd></div>
-        <div><dt>State</dt><dd id="h-state">–</dd></div>
-        <div><dt>Owner</dt><dd id="h-owner">–</dd></div>
-        <div><dt>Busy</dt><dd id="h-busy">–</dd></div>
+        <div class="health-chip health-chip-firmware"><dt>Firmware</dt><dd id="h-firmware">–</dd></div>
+        <div class="health-chip health-chip-port"><dt>Port</dt><dd id="h-port">–</dd></div>
+        <div class="health-chip health-chip-narrow"><dt>Attached</dt><dd id="h-attached">–</dd></div>
+        <div class="health-chip health-chip-narrow"><dt>ESP</dt><dd id="h-espConnected">–</dd></div>
+        <div class="health-chip health-chip-narrow"><dt>State</dt><dd id="h-state">–</dd></div>
+        <div class="health-chip health-chip-narrow"><dt>Owner</dt><dd id="h-owner">–</dd></div>
+        <div class="health-chip health-chip-narrow"><dt>Busy</dt><dd id="h-busy">–</dd></div>
       </dl>
     </section>
 
@@ -153,6 +152,17 @@
             <p class="dim board-caption">red · RGB1 · RGB2 · green</p>
           </div>
         </section>
+
+        <section class="card log-dock" id="log-card">
+          <div class="panel-h">
+            <h2>Log</h2>
+            <div class="row" style="gap:6px;margin:0">
+              <button class="btn sm" id="copy-log" type="button">Copy</button>
+              <button class="btn sm" id="read-log" type="button">Read log</button>
+            </div>
+          </div>
+          <div class="panel-b tight"><pre id="log-out" class="console log-console"></pre></div>
+        </section>
       </div>
 
       <div class="col col-right">
@@ -231,7 +241,6 @@
             <pre id="light-out" class="console short"></pre>
           </div>
         </section>
-        </div>
 
         <section class="card" id="lamp-card">
           <div class="panel-h"><h2>Lamp test</h2><span class="dim" id="lamp-hint">Toggle on/off</span></div>
@@ -246,19 +255,9 @@
             <pre id="test-out" class="console short"></pre>
           </div>
         </section>
-      </div>
-    </div>
-
-    <section class="card log-dock" id="log-card">
-      <div class="panel-h">
-        <h2>Log</h2>
-        <div class="row" style="gap:6px;margin:0">
-          <button class="btn sm" id="copy-log" type="button">Copy</button>
-          <button class="btn sm" id="read-log" type="button">Read log</button>
         </div>
       </div>
-      <div class="panel-b tight"><pre id="log-out" class="console log-console"></pre></div>
-    </section>
+    </div>
   </main>
 
   <footer class="statusbar">
@@ -266,6 +265,6 @@
     <span class="spacer"></span>
     <span id="result"></span>
   </footer>
-  <script src="app.js?v=sim-layout-22"></script>
+  <script src="app.js?v=sim-layout-27"></script>
 </body>
 </html>

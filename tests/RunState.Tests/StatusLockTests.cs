@@ -2,7 +2,7 @@ using RunState.Bridge;
 
 namespace RunState.Tests;
 
-/// <summary>Exclusive lock table: idle/running/ok/fail vs owner and busy.</summary>
+/// <summary>Every row of the exclusive lock table in docs/PROTOKOL.md.</summary>
 public class StatusLockTests
 {
     [Fact]

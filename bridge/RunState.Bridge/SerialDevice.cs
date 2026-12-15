@@ -1,46 +1,80 @@
 using System.IO.Ports;
 using System.Net.Sockets;
 using System.Text;
+using Microsoft.Extensions.Logging;
 
 namespace RunState.Bridge;
 
 /// <summary>
-/// One device link: COM or tcp://host:port.
-/// Open → wait READY → send line → wait ACK (500 ms).
-/// If attached and lost, reconnect every 5 s and replay last state.
+/// One device link: COM (discovered or cached), or tcp://host:port.
+/// Open → wait READY → replay state. If attached and lost, reconnect
+/// (USB PnP wake + 5 s fallback). COM is a temporary cache; PreferredDeviceId is sticky.
 /// </summary>
 public sealed class SerialDevice : IDisposable
 {
     readonly BridgeOptions _opt;
     readonly TrafficLog _log;
+    readonly ILogger<SerialDevice>? _logger;
+    readonly Action? _persist;
     readonly object _gate = new();
+    readonly ManualResetEventSlim _wake = new(false);
 
     SerialPort? _com;
     TcpClient? _tcp;
     Stream? _stream;
     CancellationTokenSource? _loopCts;
+    UsbArrivalWatcher? _usbWatcher;
+    bool _loggedWaiting;
+    string? _lastFailLog;
 
     public bool Attached { get; private set; } = true;
     public bool Connected { get; private set; }
     public string? Firmware { get; private set; }
+    public string? DeviceId { get; private set; }
     public string ReplayState { get; set; } = "idle";
 
-    public SerialDevice(BridgeOptions opt, TrafficLog log)
+    public SerialDevice(
+        BridgeOptions opt,
+        TrafficLog log,
+        ILogger<SerialDevice>? logger = null,
+        Action? persistSettings = null)
     {
         _opt = opt;
         _log = log;
+        _logger = logger;
+        _persist = persistSettings;
     }
 
     public void Start()
     {
         _loopCts = new CancellationTokenSource();
+        _usbWatcher = new UsbArrivalWatcher(RequestProbe);
+        _usbWatcher.Start();
         _ = Task.Run(() => LoopAsync(_loopCts.Token));
+    }
+
+    public void RequestProbe()
+    {
+        lock (_gate)
+        {
+            // PnP removal: drop link if our cached COM disappeared.
+            if (Connected && IsCom(_opt.Port.Trim()))
+            {
+                var stillThere = SerialPort.GetPortNames()
+                    .Any(p => p.Equals(_opt.Port.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (!stillThere)
+                    MarkLostUnlocked();
+            }
+        }
+
+        _wake.Set();
     }
 
     public void Attach()
     {
         lock (_gate) Attached = true;
-        try { TryOpen(); }
+        RequestProbe();
+        try { TryConnect(); }
         catch { /* reconnect loop retries */ }
     }
 
@@ -59,11 +93,13 @@ public sealed class SerialDevice : IDisposable
         lock (_gate)
         {
             Firmware = null;
+            DeviceId = null;
             CloseUnlocked();
         }
         if (!Attached)
             return;
-        try { TryOpen(); }
+        RequestProbe();
+        try { TryConnect(); }
         catch { /* reconnect loop retries */ }
     }
 
@@ -98,22 +134,34 @@ public sealed class SerialDevice : IDisposable
     {
         while (!ct.IsCancellationRequested)
         {
+            _wake.Reset();
+
             bool wantOpen;
             lock (_gate)
-                wantOpen = Attached && !Connected && !string.IsNullOrWhiteSpace(_opt.Port);
+                wantOpen = Attached && !Connected;
 
             if (wantOpen)
             {
-                try { TryOpen(); }
-                catch { /* retry later */ }
+                try { TryConnect(); }
+                catch (Exception ex)
+                {
+                    LogFailOnce($"connect failed: {ex.Message}");
+                }
             }
 
-            try { await Task.Delay(5000, ct); }
-            catch (OperationCanceledException) { break; }
+            try
+            {
+                // USB PnP can wake early; 5 s is the sleep/resume fallback.
+                _wake.Wait(5000, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
     }
 
-    void TryOpen()
+    void TryConnect()
     {
         lock (_gate)
         {
@@ -121,52 +169,187 @@ public sealed class SerialDevice : IDisposable
                 return;
 
             CloseUnlocked();
-            OpenStreamUnlocked();
 
-            // Prefer READY (boot). If the ESP already booted, fall back to PING/PONG.
-            var banner = ReadUntilReadyUnlocked(TimeSpan.FromSeconds(3));
+            var port = _opt.Port.Trim();
+            if (IsTcp(port))
+            {
+                if (TryOpenTargetUnlocked(port, preferId: null, out _))
+                    OnConnectedUnlocked();
+                return;
+            }
+
+            if (IsAuto(port))
+            {
+                if (TryDiscoverUnlocked())
+                    OnConnectedUnlocked();
+                else
+                    LogWaitingOnce();
+                return;
+            }
+
+            // Cached COMx: try first, then discover (COM may have changed).
+            if (IsCom(port))
+            {
+                if (TryOpenTargetUnlocked(port, _opt.PreferredDeviceId, out var id)
+                    && IdAcceptable(id))
+                {
+                    OnConnectedUnlocked();
+                    return;
+                }
+
+                CloseUnlocked();
+                if (TryDiscoverUnlocked())
+                    OnConnectedUnlocked();
+                else
+                    LogWaitingOnce();
+                return;
+            }
+
+            // Unknown Port string — treat as auto.
+            if (TryDiscoverUnlocked())
+                OnConnectedUnlocked();
+            else
+                LogWaitingOnce();
+        }
+    }
+
+    bool TryDiscoverUnlocked()
+    {
+        LogInfo("Device discovery started");
+        var candidates = UsbSerialProbe.ListCandidates();
+        var likely = candidates.Where(c => c.LikelyEsp).ToList();
+        var order = likely.Count > 0 ? likely : candidates;
+
+        foreach (var c in order)
+        {
+            if (!Attached)
+                return false;
+
+            CloseUnlocked();
+            if (!TryHandshakeUnlocked(c.Port, requirePreferred: true, out var id, out var firmware))
+                continue;
+
+            LogInfo($"RunState device detected on {c.Port} id={id}");
+            Firmware = firmware;
+            DeviceId = id;
+            Connected = true;
+            _opt.Port = c.Port;
+            if (string.IsNullOrWhiteSpace(_opt.PreferredDeviceId) && !string.IsNullOrWhiteSpace(id))
+                _opt.PreferredDeviceId = id!;
+
+            LogInfo($"Device identity verified id={DeviceId} port={c.Port}");
+            _persist?.Invoke();
+            return true;
+        }
+
+        return false;
+    }
+
+    bool IdAcceptable(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(_opt.PreferredDeviceId))
+            return true;
+        return string.Equals(id, _opt.PreferredDeviceId, StringComparison.OrdinalIgnoreCase);
+    }
+
+    bool TryOpenTargetUnlocked(string port, string? preferId, out string? id)
+    {
+        var ok = TryHandshakeUnlocked(
+            port,
+            requirePreferred: !string.IsNullOrWhiteSpace(preferId),
+            out id,
+            out var firmware);
+        if (!ok)
+            return false;
+        if (!IdAcceptable(id))
+        {
+            CloseUnlocked();
+            return false;
+        }
+
+        Firmware = firmware;
+        DeviceId = id;
+        Connected = true;
+        return true;
+    }
+
+    bool TryHandshakeUnlocked(
+        string port,
+        bool requirePreferred,
+        out string? id,
+        out string? firmware)
+    {
+        id = null;
+        firmware = null;
+        try
+        {
+            OpenStreamUnlocked(port);
+            var banner = ReadUntilReadyUnlocked(TimeSpan.FromSeconds(2));
             if (banner is null)
             {
                 WriteLineUnlocked("PING");
                 banner = ReadLineUnlocked(TimeSpan.FromMilliseconds(800));
             }
-            if (banner is null
-                || !(banner.StartsWith("READY", StringComparison.Ordinal)
-                     || banner.StartsWith("PONG", StringComparison.Ordinal)))
+
+            if (banner is null || !DeviceIdentity.IsRunStateBanner(banner))
             {
                 CloseUnlocked();
-                return;
+                return false;
             }
 
-            Firmware = ParseFirmwareBanner(banner);
-            Connected = true;
+            firmware = DeviceIdentity.ParseFirmwareBanner(banner);
+            if (!DeviceIdentity.LooksLikeRunState(firmware))
+            {
+                CloseUnlocked();
+                return false;
+            }
 
-            // After ESP reset / reconnect, push current state again.
-            WriteLineUnlocked(ToSerial(ReplayState));
-            var ack = ReadLineUnlocked(TimeSpan.FromMilliseconds(500));
-            if (ack is null || !ack.StartsWith("ACK", StringComparison.Ordinal))
-                MarkLostUnlocked();
+            id = DeviceIdentity.ParseDeviceId(firmware);
+            if (requirePreferred
+                && !string.IsNullOrWhiteSpace(_opt.PreferredDeviceId)
+                && !string.Equals(id, _opt.PreferredDeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                CloseUnlocked();
+                return false;
+            }
+
+            return true;
         }
-    }
-
-    static string ParseFirmwareBanner(string line)
-    {
-        if (line.StartsWith("READY ", StringComparison.Ordinal))
-            return line["READY ".Length..].Trim();
-        if (line.StartsWith("PONG ", StringComparison.Ordinal))
+        catch
         {
-            // PONG RunState/1.0 HW=MVP STATE=IDLE
-            var rest = line["PONG ".Length..].Trim();
-            var stateAt = rest.IndexOf(" STATE=", StringComparison.Ordinal);
-            return stateAt > 0 ? rest[..stateAt].Trim() : rest;
+            CloseUnlocked();
+            return false;
         }
-        return line;
     }
 
-    void OpenStreamUnlocked()
+    void OnConnectedUnlocked()
     {
-        var port = _opt.Port.Trim();
-        if (port.StartsWith("tcp://", StringComparison.OrdinalIgnoreCase))
+        _loggedWaiting = false;
+        _lastFailLog = null;
+        LogInfo($"Serial connection established port={_opt.Port} id={DeviceId}");
+
+        WriteLineUnlocked(ToSerial(ReplayState));
+        var ack = ReadLineUnlocked(TimeSpan.FromMilliseconds(500));
+        if (ack is null || !ack.StartsWith("ACK", StringComparison.Ordinal))
+        {
+            LogInfo("Communication timeout after connect (replay ACK)");
+            MarkLostUnlocked();
+        }
+    }
+
+    static bool IsTcp(string port) =>
+        port.StartsWith("tcp://", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsAuto(string port) =>
+        string.IsNullOrWhiteSpace(port)
+        || port.Equals("auto", StringComparison.OrdinalIgnoreCase);
+
+    static bool IsCom(string port) =>
+        port.StartsWith("COM", StringComparison.OrdinalIgnoreCase);
+
+    void OpenStreamUnlocked(string port)
+    {
+        if (IsTcp(port))
         {
             var uri = new Uri(port);
             _tcp = new TcpClient();
@@ -268,9 +451,13 @@ public sealed class SerialDevice : IDisposable
 
     void MarkLostUnlocked()
     {
+        if (Connected)
+            LogInfo($"Device disconnected port={_opt.Port}");
         Connected = false;
         Firmware = null;
+        DeviceId = null;
         CloseUnlocked();
+        RequestProbe();
     }
 
     void CloseUnlocked()
@@ -284,6 +471,25 @@ public sealed class SerialDevice : IDisposable
         _tcp = null;
     }
 
+    void LogWaitingOnce()
+    {
+        if (_loggedWaiting)
+            return;
+        _loggedWaiting = true;
+        LogInfo("Waiting for RunState device (no match yet)");
+    }
+
+    void LogFailOnce(string message)
+    {
+        if (_lastFailLog == message)
+            return;
+        _lastFailLog = message;
+        LogInfo(message);
+    }
+
+    void LogInfo(string message) =>
+        _logger?.LogInformation("{Message}", message);
+
     public static string ToSerial(string restState) => restState.ToUpperInvariant() switch
     {
         "RUNNING" => "RUNNING",
@@ -296,6 +502,8 @@ public sealed class SerialDevice : IDisposable
     {
         _loopCts?.Cancel();
         _loopCts?.Dispose();
+        _usbWatcher?.Dispose();
+        _wake.Dispose();
         lock (_gate) CloseUnlocked();
     }
 }
