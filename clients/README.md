@@ -30,12 +30,9 @@ Begge apps har **Settings → RunState lamp**:
 | Bridge URL | Default `http://127.0.0.1:5179` |
 | Busy (409) | Aldrig blokér build/run — kun skip status til lampen |
 
-Kilde: `E:\Development\DevBuildRunner` og `E:\Development\ATRunner` (egne repoer — ikke dette RunState-repo).
+De rigtige klientkald ligger i DevBuildRunner/ATRunner (egne repoer).
 
 ## Klientkode
 
 `RunStateClient.cs` her er referenceskopi. De rigtige ligger i apps’ne. Flow: `TryRunning` før start → `ReportOk`/`ReportFail` ved slut → valgfri `ReportIdle`. Sources: `devbuildrunner` / `atrunner`.
 
-## Test
-
-Se `docs/TESTPLAN-APPS.html` (service, én-ad-gangen, busy begge veje, fail).

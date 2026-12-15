@@ -47,4 +47,4 @@ firmware/
   test/      Unity host tests (env:native)
 ```
 
-Ingen ekstra biblioteker i **MVP**. Strip først i Fase 8.
+Ingen ekstra biblioteker i **MVP**.

@@ -39,7 +39,3 @@ Trafiklog: `%LocalAppData%\RunState\traffic.db`
 ```text
 dotnet test RunState.sln
 ```
-
-`StatusLockTests` dækker låsetabellen i `docs/PROTOKOL.md`.
-
-Se `docs/PLAN.md` Fase 3, `docs/ARKITEKTUR.md`, `docs/PROTOKOL.md`.

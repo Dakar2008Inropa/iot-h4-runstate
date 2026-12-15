@@ -21,7 +21,7 @@ enum class LightMode : uint8_t {
 // What is wired in the middle of the board (runtime choice in Desk).
 enum class MiddleKind : uint8_t {
     Rgb = 0,   // 2× discrete RGB — blue-locked (dead red die)
-    Strip = 1, // WS2812 strip — free colors (driver: Fase 8)
+    Strip = 1, // WS2812 strip — free colors (driver later)
 };
 
 struct LightConfig {

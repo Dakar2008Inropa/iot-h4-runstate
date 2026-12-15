@@ -1,4 +1,4 @@
-// RunState firmware — Fase 2a/2b.
+// RunState firmware.
 // setup()/loop() only wire modules; logic lives in small units.
 
 #include <Arduino.h>

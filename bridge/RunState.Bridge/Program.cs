@@ -3,7 +3,7 @@ using RunState.Bridge;
 // RunState Bridge — REST + lock + serial/tcp. No UI.
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Host.UseWindowsService(); // console + Windows service (Fase 7)
+builder.Host.UseWindowsService(); // console + Windows service
 
 var opt = new BridgeOptions();
 builder.Configuration.GetSection("Bridge").Bind(opt);
