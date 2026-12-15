@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Build / temp
+bin/
+obj/
+out/
+*.log
+*.tmp
+*_ny.stl
+
+# PlatformIO
+firmware/.pio/
+.pio/
+
+# Secrets (hvis de dukker op senere)
+.env
+.env.*
+*.pfx
+appsettings.Development.json

@@ -1,0 +1,104 @@
+<Window x:Class="RunState.Desk.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="RunState Desk"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Width="1280"
+        Height="860"
+        MinWidth="980"
+        MinHeight="640"
+        WindowStartupLocation="Manual"
+        Icon="pack://application:,,,/Assets/AppIcon.png"
+        Background="#0B1018"
+        FontFamily="pack://application:,,,/Fonts/#Inter"
+        SourceInitialized="OnSourceInitialized"
+        StateChanged="OnStateChanged"
+        PreviewKeyDown="OnPreviewKeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="68"
+                            ResizeBorderThickness="3"
+                            CornerRadius="0"
+                            GlassFrameThickness="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border x:Name="WindowFrame" BorderBrush="#5A6A7E" BorderThickness="3" Background="#0B1018">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="TitleRow" Height="68" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="TitleBar"
+                  Grid.Row="0"
+                  ClipToBounds="False"
+                  MouseLeftButtonDown="OnTitleBarMouseLeftButtonDown">
+                <Grid.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#0B1018" Offset="0" />
+                        <GradientStop Color="#0E1622" Offset="0.55" />
+                        <GradientStop Color="#0B1018" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.Background>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="180" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Canvas Grid.Column="0"
+                        Grid.ColumnSpan="2"
+                        Width="420"
+                        Height="68"
+                        HorizontalAlignment="Right"
+                        ClipToBounds="True"
+                        IsHitTestVisible="False">
+                    <Path Data="M 0,68 C 120,68 220,34 320,12 C 360,2 400,0 420,0 L 420,24 C 380,22 340,30 300,44 C 200,64 100,68 0,68 Z">
+                        <Path.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#0019C3E6" Offset="0" />
+                                <GradientStop Color="#4019C3E6" Offset="0.45" />
+                                <GradientStop Color="#5514A8C8" Offset="0.68" />
+                                <GradientStop Color="#1819C3E6" Offset="0.86" />
+                                <GradientStop Color="#0019C3E6" Offset="1" />
+                            </LinearGradientBrush>
+                        </Path.Fill>
+                    </Path>
+                </Canvas>
+
+                <StackPanel x:Name="TitleBarBrand"
+                            Grid.Column="0"
+                            Orientation="Horizontal"
+                            Margin="12,0,8,0"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Left"
+                            IsHitTestVisible="False">
+                    <Image x:Name="TitleBarLogo"
+                           Height="52"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           SnapsToDevicePixels="True"
+                           UseLayoutRounding="True" />
+                    <Image x:Name="TitleBarTitle"
+                           Height="40"
+                           MaxWidth="320"
+                           Margin="12,1,0,0"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           SnapsToDevicePixels="True"
+                           UseLayoutRounding="True" />
+                </StackPanel>
+
+                <StackPanel x:Name="CaptionButtons"
+                            Grid.Column="1"
+                            Panel.ZIndex="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right" />
+            </Grid>
+
+            <wv2:WebView2 x:Name="WebView" Grid.Row="1" DefaultBackgroundColor="#0B1018" />
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,271 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RunState Desk</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="app.css?v=sim-layout-22">
+</head>
+<body>
+  <header class="toolbar">
+    <span id="conn" class="conn">Connecting…</span>
+    <span id="mode-hint"></span>
+    <span class="spacer"></span>
+    <div class="segmented" id="modeTabs" role="group" aria-label="Mode">
+      <span class="segmented-thumb" id="modeTabsThumb" aria-hidden="true"></span>
+      <button type="button" data-mode="hw" class="active">Hardware</button>
+      <button type="button" data-mode="sim">Simulator</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card status-strip" id="status-card">
+      <div class="status-strip-main">
+        <div class="states">
+          <button class="btn" data-state="idle">Idle</button>
+          <button class="btn" data-state="running">Running</button>
+          <button class="btn" data-state="ok">OK</button>
+          <button class="btn" data-state="fail">Fail</button>
+        </div>
+        <p class="dim status-hold-hint" id="status-hold-hint">OK / Fail return to Idle after 2 min (Bridge).</p>
+      </div>
+      <dl id="health" class="health-inline">
+        <div><dt>Port</dt><dd id="h-port">–</dd></div>
+        <div><dt>Attached</dt><dd id="h-attached">–</dd></div>
+        <div><dt>ESP</dt><dd id="h-espConnected">–</dd></div>
+        <div><dt>Firmware</dt><dd id="h-firmware">–</dd></div>
+        <div><dt>State</dt><dd id="h-state">–</dd></div>
+        <div><dt>Owner</dt><dd id="h-owner">–</dd></div>
+        <div><dt>Busy</dt><dd id="h-busy">–</dd></div>
+      </dl>
+    </section>
+
+    <div class="workspace">
+      <div class="workspace-main">
+        <div class="col col-left">
+        <section class="card" id="bridge-card">
+          <div class="panel-h"><h2>Bridge</h2><span id="bridge-host-label" class="dim">–</span></div>
+          <div class="panel-b">
+            <div class="row">
+              <button class="btn" id="bridge-start">Start</button>
+              <button class="btn" id="bridge-stop">Stop</button>
+              <button class="btn" id="bridge-install">Install service</button>
+              <button class="btn" id="bridge-uninstall">Remove service</button>
+            </div>
+            <div class="row">
+              <label class="field">API port
+                <input id="api-port" type="number" min="1" max="65535" step="1" value="5179" title="Bridge HTTP — apps POST /status here">
+              </label>
+              <label class="field">Sim port
+                <input id="sim-port" type="number" min="1" max="65535" step="1" value="5180" title="VirtualFirmware TCP — Bridge Attach uses tcp://127.0.0.1:SimPort">
+              </label>
+              <button class="btn" id="apply-ports" type="button">Apply ports</button>
+            </div>
+            <p class="dim">Process stops when Desk closes. Windows service <code>RunStateBridge</code> keeps running (UAC to install).</p>
+            <pre id="bridge-host-out" class="console short"></pre>
+          </div>
+        </section>
+
+        <section class="card" id="setup-card">
+          <div class="panel-h"><h2>Setup</h2></div>
+          <div class="panel-b">
+            <div class="row">
+              <button class="btn" id="release">Release port</button>
+              <button class="btn" id="attach">Attach port</button>
+            </div>
+            <div class="row">
+              <label class="field">Port
+                <select id="port" title="COM or simulator">
+                  <option value="tcp://127.0.0.1:5180">Simulator (tcp://127.0.0.1:5180)</option>
+                </select>
+              </label>
+              <button class="btn" id="refresh-ports" title="Rescan COM ports">Refresh</button>
+              <button class="btn" id="serial-open" title="Desk link to the board (COM or Simulator). Release Bridge first if it owns the port.">Connect</button>
+              <button class="btn" id="serial-close" title="Close the Desk link so Bridge can Attach again.">Disconnect</button>
+              <button class="btn" id="flash">Flash</button>
+            </div>
+            <p class="dim">Mode / Port applies to Bridge automatically. Connect = Desk link (Release Bridge first if Attached).</p>
+            <div id="ready-banner" class="ready-banner" hidden>READY</div>
+            <pre id="serial-out" class="console short"></pre>
+          </div>
+        </section>
+
+        <section class="card board-card" id="board-card" hidden>
+          <div class="panel-h"><h2>Simulator board</h2></div>
+          <div class="panel-b board-panel">
+            <svg id="board" viewBox="0 0 320 100" preserveAspectRatio="xMidYMid meet" aria-label="RunState status lamp">
+              <defs>
+                <linearGradient id="housing-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#9aa3ad"/>
+                  <stop offset="35%" stop-color="#6d7682"/>
+                  <stop offset="100%" stop-color="#3a424c"/>
+                </linearGradient>
+                <linearGradient id="panel-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#14181e"/>
+                  <stop offset="100%" stop-color="#05070a"/>
+                </linearGradient>
+                <radialGradient id="led-off-grad" cx="38%" cy="32%" r="68%">
+                  <stop offset="0%" stop-color="#4a5564"/>
+                  <stop offset="45%" stop-color="#222933"/>
+                  <stop offset="100%" stop-color="#0a0d12"/>
+                </radialGradient>
+                <radialGradient id="led-lens-grad" cx="34%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="#fff" stop-opacity=".28"/>
+                  <stop offset="18%" stop-color="#fff" stop-opacity=".08"/>
+                  <stop offset="42%" stop-color="#fff" stop-opacity="0"/>
+                  <stop offset="100%" stop-color="#000" stop-opacity=".22"/>
+                </radialGradient>
+                <filter id="soft-glow" x="-120%" y="-120%" width="340%" height="340%">
+                  <feGaussianBlur stdDeviation="5"/>
+                </filter>
+              </defs>
+              <rect class="housing" x="8" y="14" width="304" height="72" rx="18"/>
+              <rect class="face" x="22" y="26" width="276" height="48" rx="10"/>
+              <g class="led-unit red" transform="translate(56 50)">
+                <circle class="led-glow" r="18"/>
+                <circle class="led-rim" r="17"/>
+                <circle class="led-well" r="14.5"/>
+                <circle class="led-core" r="13"/>
+                <circle class="led-lens" r="13" fill="url(#led-lens-grad)"/>
+              </g>
+              <g class="led-unit rgb" transform="translate(124 50)">
+                <circle class="led-glow" r="18"/>
+                <circle class="led-rim" r="17"/>
+                <circle class="led-well" r="14.5"/>
+                <circle class="led-core" r="13"/>
+                <circle class="led-lens" r="13" fill="url(#led-lens-grad)"/>
+              </g>
+              <g class="led-unit rgb second" transform="translate(196 50)">
+                <circle class="led-glow" r="18"/>
+                <circle class="led-rim" r="17"/>
+                <circle class="led-well" r="14.5"/>
+                <circle class="led-core" r="13"/>
+                <circle class="led-lens" r="13" fill="url(#led-lens-grad)"/>
+              </g>
+              <g class="led-unit green" transform="translate(264 50)">
+                <circle class="led-glow" r="18"/>
+                <circle class="led-rim" r="17"/>
+                <circle class="led-well" r="14.5"/>
+                <circle class="led-core" r="13"/>
+                <circle class="led-lens" r="13" fill="url(#led-lens-grad)"/>
+              </g>
+            </svg>
+            <p class="dim board-caption">red · RGB1 · RGB2 · green</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="col col-right">
+        <section class="card is-disabled" id="pins-card">
+          <div class="panel-h"><h2>Pins</h2><button class="btn sm" id="get-pins" disabled>Get pins</button></div>
+          <div class="panel-b">
+            <p class="dim" id="pins-hint">Connect the ESP over USB, pick COM, then Connect to edit pins.</p>
+            <div class="row">
+              <label class="field">Role
+                <select id="pin-role" disabled>
+                  <option>RED</option><option>GREEN</option>
+                  <option>RGB1_R</option><option>RGB1_G</option><option>RGB1_B</option>
+                  <option>RGB2_R</option><option>RGB2_G</option><option>RGB2_B</option>
+                </select>
+              </label>
+              <label class="field">GPIO <input id="pin-gpio" type="number" min="0" max="33" value="26" title="0 = unused" disabled></label>
+              <button class="btn" id="set-pin" disabled>Set pin</button>
+              <button class="btn" id="save-pins" disabled>Save NVS</button>
+              <button class="btn" id="load-pins" disabled>Load NVS</button>
+              <button class="btn" id="export-pins" disabled>Export JSON</button>
+              <button class="btn" id="import-pins" disabled>Import JSON</button>
+              <button class="btn" id="reset-pins" disabled>Reset</button>
+            </div>
+            <pre id="pins-out" class="console short"></pre>
+          </div>
+        </section>
+
+        <section class="card" id="light-card">
+          <div class="panel-h"><h2>Middle lights</h2><span class="dim" id="middle-hint">Discrete RGB · blue lock</span></div>
+          <div class="panel-b">
+            <div class="row">
+              <button class="btn" data-middle="RGB" type="button">2× RGB LEDs</button>
+              <button class="btn" data-middle="STRIP" type="button">LED strip</button>
+            </div>
+            <div class="row" id="rgb-lock-row">
+              <span class="swatch" id="rgb-lock-swatch" style="--c:#0000ff" title="Blue lock"></span>
+              <span class="dim">Blue only — RGB1 red die is dead</span>
+              <label class="field">RGB %
+                <input id="rgb-brightness" type="number" min="5" max="100" step="1" value="100"
+                  title="PWM for both discrete RGB LEDs (not LED strip)">
+              </label>
+            </div>
+            <div class="row" id="rgb-color-row" hidden>
+              <label class="field">RGB1 / A <input id="rgb1" type="color" value="#0000ff"></label>
+              <label class="field">RGB2 / B <input id="rgb2" type="color" value="#00dcff"></label>
+            </div>
+            <div class="row" id="status-bright-row">
+              <label class="field">Red %
+                <input id="red-brightness" type="number" min="5" max="100" step="1" value="100"
+                  title="PWM for status red LED (Fail / lamp test)">
+              </label>
+              <label class="field">Green %
+                <input id="green-brightness" type="number" min="5" max="100" step="1" value="100"
+                  title="PWM for status green LED (OK / lamp test)">
+              </label>
+            </div>
+            <div class="row">
+              <button class="btn" data-mode-light="SEQ">Sequence</button>
+              <button class="btn" data-mode-light="SYNC">Simultaneous</button>
+            </div>
+            <div class="row">
+              <label class="field">Run blink (ms)
+                <input id="run-ms" type="number" min="100" max="5000" step="50" value="800" title="SEQ/SYNC half-period">
+              </label>
+              <label class="field">Fail blink (ms)
+                <input id="fail-ms" type="number" min="100" max="5000" step="50" value="700" title="Red FAIL half-period">
+              </label>
+            </div>
+            <p class="dim" id="timing-flash-note">Timing needs firmware with RUNMS/FAILMS — flash once to upgrade. After that, Apply + Save lights is enough (no re-flash).</p>
+            <div class="row">
+              <button class="btn" id="apply-light">Apply to board</button>
+              <button class="btn" id="send-light">Send to device</button>
+              <button class="btn" id="save-light">Save lights</button>
+              <button class="btn" id="get-light">Get lights</button>
+            </div>
+            <pre id="light-out" class="console short"></pre>
+          </div>
+        </section>
+        </div>
+
+        <section class="card" id="lamp-card">
+          <div class="panel-h"><h2>Lamp test</h2><span class="dim" id="lamp-hint">Toggle on/off</span></div>
+          <div class="panel-b">
+            <div class="row lamp-actions">
+              <button class="btn" data-test="RED" type="button">Red</button>
+              <button class="btn" data-test="GREEN" type="button">Green</button>
+              <button class="btn" data-test="RGB1" type="button">RGB1</button>
+              <button class="btn" data-test="RGB2" type="button">RGB2</button>
+              <button class="btn" data-test="OFF" type="button">Off</button>
+            </div>
+            <pre id="test-out" class="console short"></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card log-dock" id="log-card">
+      <div class="panel-h">
+        <h2>Log</h2>
+        <div class="row" style="gap:6px;margin:0">
+          <button class="btn sm" id="copy-log" type="button">Copy</button>
+          <button class="btn sm" id="read-log" type="button">Read log</button>
+        </div>
+      </div>
+      <div class="panel-b tight"><pre id="log-out" class="console log-console"></pre></div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span id="bridge-status"></span>
+    <span class="spacer"></span>
+    <span id="result"></span>
+  </footer>
+  <script src="app.js?v=sim-layout-22"></script>
+</body>
+</html>
