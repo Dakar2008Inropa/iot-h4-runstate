@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>RunState Desk</title>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="app.css?v=sim-layout-27">
+  <link rel="stylesheet" href="app.css?v=sim-layout-28">
 </head>
 <body>
   <header class="toolbar">
@@ -178,7 +178,26 @@
                   <option>RGB2_R</option><option>RGB2_G</option><option>RGB2_B</option>
                 </select>
               </label>
-              <label class="field">GPIO <input id="pin-gpio" type="number" min="0" max="33" value="26" title="0 = unused" disabled></label>
+              <label class="field">GPIO
+                <select id="pin-gpio" title="Allowed ESP32 outputs only. Not used = role off." disabled>
+                  <option value="0">Not used</option>
+                  <option value="4">4</option>
+                  <option value="13">13</option>
+                  <option value="14">14</option>
+                  <option value="16">16</option>
+                  <option value="17">17</option>
+                  <option value="18">18</option>
+                  <option value="19">19</option>
+                  <option value="21">21</option>
+                  <option value="22">22</option>
+                  <option value="23">23</option>
+                  <option value="25">25</option>
+                  <option value="26" selected>26</option>
+                  <option value="27">27</option>
+                  <option value="32">32</option>
+                  <option value="33">33</option>
+                </select>
+              </label>
               <button class="btn" id="set-pin" disabled>Set pin</button>
               <button class="btn" id="save-pins" disabled>Save NVS</button>
               <button class="btn" id="load-pins" disabled>Load NVS</button>
@@ -265,6 +284,6 @@
     <span class="spacer"></span>
     <span id="result"></span>
   </footer>
-  <script src="app.js?v=sim-layout-27"></script>
+  <script src="app.js?v=sim-layout-28"></script>
 </body>
 </html>

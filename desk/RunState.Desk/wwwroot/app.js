@@ -38,6 +38,8 @@ let redBrightness = DEFAULT_STATUS_BRIGHTNESS;
 let greenBrightness = DEFAULT_STATUS_BRIGHTNESS;
 let activeTest = null;
 let pinMap = {}; // role → gpio from last GETPINS
+// Must match firmware pins.h kAllowedOutputs (+ 0 = unused).
+const ALLOWED_GPIOS = [0, 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
 let serialOpen = false;
 let serialPort = ''; // last successfully opened port
 
@@ -478,10 +480,27 @@ function parsePinsReply(text) {
   return map;
 }
 
+function gpioOptionLabel(gpio) {
+  return gpio === 0 ? 'Not used' : String(gpio);
+}
+
+function ensureGpioOption(gpio) {
+  const sel = $('pin-gpio');
+  if (!sel) return;
+  const value = String(gpio);
+  if ([...sel.options].some(o => o.value === value)) return;
+  const opt = document.createElement('option');
+  opt.value = value;
+  opt.textContent = ALLOWED_GPIOS.includes(gpio) ? gpioOptionLabel(gpio) : `${gpio} (invalid)`;
+  sel.appendChild(opt);
+}
+
 function syncGpioFromRole() {
   const role = $('pin-role')?.value;
   if (!role || !(role in pinMap)) return;
-  $('pin-gpio').value = String(pinMap[role]);
+  const gpio = Number(pinMap[role]);
+  ensureGpioOption(Number.isFinite(gpio) ? gpio : 0);
+  $('pin-gpio').value = String(Number.isFinite(gpio) ? gpio : 0);
 }
 
 function syncTestButtonsFromReply(line, reply) {
